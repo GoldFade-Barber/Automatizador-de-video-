@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Automatizador de videos faceless</title>
+<meta name="claude:search" content="Herramienta para crear videos faceless de YouTube: subes tus imágenes y tu audio, detecta las pausas de la narración para decidir dónde termina cada imagen, permite ajustar los cortes y exporta el video final. Similar a un editor automático de slideshow con voz en off.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mut:#6b6a64;--bd:#dedcd4;--ac:#d9622b;--acx:#fff;--ok:#2e7d4f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b19;--card:#262624;--tx:#efeee9;--mut:#a3a29a;--bd:#3a3a37;--ac:#e8773f;--acx:#1b1b19;--ok:#5cc489;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b1b19;--card:#262624;--tx:#efeee9;--mut:#a3a29a;--bd:#3a3a37;--ac:#e8773f;--acx:#1b1b19;--ok:#5cc489;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px}
+main{max-width:760px;margin:0 auto}
+h1{font-size:22px;margin:4px 0 2px}
+p.s{color:var(--mut);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px}
+.drop{display:block;border:2px dashed var(--bd);border-radius:12px;padding:16px;text-align:center;cursor:pointer;color:var(--mut)}
+.drop b{color:var(--tx)}
+input[type=file]{display:none}
+button{font:inherit;border:0;border-radius:10px;padding:11px 16px;background:var(--ac);color:var(--acx);font-weight:600;cursor:pointer}
+button.g{background:transparent;color:var(--tx);border:1px solid var(--bd);padding:7px 10px;font-weight:500}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut);flex:1;min-width:130px}
+select,input[type=number]{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);width:100%}
+input[type=range]{width:100%;accent-color:var(--ac)}
+.tl{display:flex;height:26px;border-radius:8px;overflow:hidden;margin:10px 0;border:1px solid var(--bd)}
+.tl div{display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;min-width:2px;overflow:hidden}
+.list{max-height:420px;overflow-y:auto}
+.it{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}
+.it:first-child{border-top:0}
+.it img{width:64px;height:40px;object-fit:cover;border-radius:6px;flex:none}
+.it .n{width:26px;color:var(--mut);font-size:12px;flex:none}
+.it .t{flex:1;font-size:12px;color:var(--mut);min-width:0}
+.it input{width:86px}
+.bar{height:8px;background:var(--bd);border-radius:6px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:var(--ac)}
+video,canvas.pv{width:100%;border-radius:10px;background:#000;margin-top:10px}
+.msg{font-size:13px;color:var(--mut);margin-top:8px}
+.ok{color:var(--ok)}
+.ck{display:flex;gap:8px;align-items:center;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Automatizador de videos faceless</h1>
+<p class="s">Sube tus imágenes y tu audio (hasta 30 minutos, también para Shorts). La herramienta detecta en qué parte de la narración termina cada frame y arma el video completo, más rápido que la duración del audio en Chrome de computadora.</p>
+
+<div class="card">
+<h2>1. Archivos</h2>
+<label class="drop" for="imgs"><b id="imgLbl">Toca para elegir las imágenes</b><br>Se ordenan por nombre (1, 2, 3…)</label>
+<input id="imgs" type="file" accept="image/*" multiple>
+<div style="height:8px"></div>
+<label class="drop" for="aud"><b id="audLbl">Toca para elegir el audio</b><br>mp3, wav, m4a…</label>
+<input id="aud" type="file" accept="audio/*">
+</div>
+
+<div class="card">
+<h2>2. Detectar cortes</h2>
+<div class="row">
+<label class="f">Sensibilidad al silencio<input id="sens" type="range" min="2" max="30" value="8"></label>
+<label class="f">Pausa mínima (seg)<input id="minsil" type="range" min="10" max="100" value="30"></label>
+</div>
+<div class="row" style="margin-top:10px"><button id="det" disabled>Detectar automáticamente</button><span class="msg" id="detMsg"></span></div>
+<div class="tl" id="tl"></div>
+<div class="list" id="list"></div>
+<div class="msg">Puedes corregir el segundo final de cualquier frame. ▶ para escuchar ese tramo.</div>
+</div>
+
+<div class="card">
+<h2>3. Video</h2>
+<div class="row">
+<label class="f">Formato<select id="fmt"><option value="1920x1080">YouTube 16:9 (1920×1080)</option><option value="1280x720">16:9 ligero (1280×720)</option><option value="1080x1920">Vertical Shorts (1080×1920)</option></select></label>
+<label class="f">Ajuste de imagen<select id="fit"><option value="cover">Llenar pantalla</option><option value="contain">Completa (con bordes)</option></select></label>
+</div>
+<label class="ck" style="margin:10px 0 6px"><input type="checkbox" id="kb" checked> Acercamiento en cada imagen (efecto zoom)</label>
+<div class="row" style="margin-bottom:10px">
+<label class="f">Tipo de movimiento<select id="zm"><option value="in">Acercar (zoom in)</option><option value="out">Alejar (zoom out)</option><option value="alt">Alternar acercar y alejar</option></select></label>
+<label class="f">Intensidad<select id="za"><option value="5">Suave (5%)</option><option value="8" selected>Normal (8%)</option><option value="12">Marcado (12%)</option><option value="18">Fuerte (18%)</option></select></label>
+</div>
+<button id="go" disabled>Generar video</button>
+<div class="bar"><i id="pb"></i></div>
+<div class="msg" id="rMsg">Mantén esta pestaña abierta mientras se genera. En Chrome de computadora suele ir mucho más rápido que la duración del audio.</div>
+<canvas id="cv" class="pv" style="display:none"></canvas>
+<div id="out"></div>
+</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let images=[],bufferA=null,env=[],ends=[],dur=0;
+const WIN=0.02,COLORS=['#d9622b','#3b7dd8','#2e9d6a','#a64ac9','#c99a1f','#d64a6a','#2a9db0'];
+const fmtT=s=>{const m=Math.floor(s/60);return m+':'+(s%60).toFixed(2).padStart(5,'0')};
+
+$('imgs').onchange=async e=>{
+  const fs=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  images=await Promise.all(fs.map(f=>new Promise(r=>{const i=new Image();i.onload=()=>r({img:i,url:i.src,name:f.name});i.src=URL.createObjectURL(f)})));
+  $('imgLbl').textContent=images.length+' imágenes cargadas';
+  ready();
+};
+$('aud').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $('audLbl').textContent='Leyendo audio…';
+  try{
+    const ac=new (window.AudioContext||window.webkitAudioContext)();
+    bufferA=await ac.decodeAudioData(await f.arrayBuffer());ac.close();
+    dur=bufferA.duration;
+    const d=bufferA.getChannelData(0),w=Math.floor(bufferA.sampleRate*WIN);env=[];
+    for(let i=0;i+w<=d.length;i+=w){let s=0;for(let j=0;j<w;j+=4){s+=d[i+j]*d[i+j]}env.push(Math.sqrt(s/(w/4)))}
+    $('audLbl').textContent=f.name+' ('+fmtT(dur)+')'+(dur>1805?' ⚠ pasa de 30 min, divídelo en partes':'');
+  }catch(err){$('audLbl').textContent='No pude leer ese audio. Prueba con mp3 o wav.';bufferA=null}
+  ready();
+};
+function ready(){
+  $('det').disabled=!(images.length&&bufferA);
+  $('go').disabled=true;
+  if(images.length&&bufferA){detect()}
+}
+$('det').onclick=detect;$('sens').oninput=()=>{if(bufferA&&images.length)detect()};$('minsil').oninput=()=>{if(bufferA&&images.length)detect()};
+
+function detect(){
+  const N=images.length;
+  if(N<2){ends=[dur];render();return}
+  const sorted=[...env].sort((a,b)=>a-b),ref=sorted[Math.floor(sorted.length*0.95)]||0.1;
+  const th=ref*($('sens').value/100),minW=Math.round($('minsil').value/100/WIN);
+  const sil=[];let st=-1;
+  for(let i=0;i<=env.length;i++){
+    const q=i<env.length&&env[i]<th;
+    if(q&&st<0)st=i;
+    if(!q&&st>=0){if(i-st>=minW){const c=((st+i)/2)*WIN;if(c>0.5&&c<dur-0.5)sil.push({c,l:i-st})}st=-1}
+  }
+  let cuts=sil.sort((a,b)=>b.l-a.l).slice(0,N-1).map(s=>s.c).sort((a,b)=>a-b);
+  let note=cuts.length>=N-1?'Se encontraron suficientes pausas.':'Solo encontré '+cuts.length+' pausas claras; completé el resto en partes iguales. Ajusta la sensibilidad o corrige a mano.';
+  while(cuts.length<N-1){ // split the longest segment
+    const pts=[0,...cuts,dur];let bi=0,bl=0;
+    for(let i=0;i<pts.length-1;i++){if(pts[i+1]-pts[i]>bl){bl=pts[i+1]-pts[i];bi=i}}
+    cuts.push((pts[bi]+pts[bi+1])/2);cuts.sort((a,b)=>a-b);
+  }
+  ends=[...cuts,dur];
+  $('detMsg').textContent=note;
+  render();
+}
+
+function render(){
+  const tl=$('tl'),ls=$('list');tl.innerHTML='';ls.innerHTML='';
+  ends.forEach((e,i)=>{
+    const s=i?ends[i-1]:0;
+    const b=document.createElement('div');b.style.flex=Math.max(e-s,0.01);b.style.background=COLORS[i%COLORS.length];b.textContent=i+1;tl.appendChild(b);
+    const r=document.createElement('div');r.className='it';
+    r.innerHTML='<span class="n">'+(i+1)+'</span><img src="'+images[i].url+'" alt=""><span class="t">'+fmtT(s)+' → <b>'+(e-s).toFixed(1)+'s</b></span>';
+    const inp=document.createElement('input');inp.type='number';inp.step='0.05';inp.value=e.toFixed(2);
+    if(i===ends.length-1)inp.disabled=true;
+    inp.onchange=()=>{let v=parseFloat(inp.value);const lo=(i?ends[i-1]:0)+0.2,hi=(ends[i+1]??dur)-0.2;
+      if(isNaN(v))v=e;ends[i]=Math.min(Math.max(v,lo),hi);render()};
+    const p=document.createElement('button');p.className='g';p.textContent='▶';p.onclick=()=>preview(s,e);
+    r.append(inp,p);ls.appendChild(r);
+  });
+  $('go').disabled=!(bufferA&&images.length);
+}
+
+let pvCtx=null,pvSrc=null;
+function preview(s,e){
+  try{pvSrc&&pvSrc.stop()}catch(_){}
+  pvCtx=pvCtx||new (window.AudioContext||window.webkitAudioContext)();
+  pvSrc=pvCtx.createBufferSource();pvSrc.buffer=bufferA;pvSrc.connect(pvCtx.destination);
+  pvSrc.start(0,s,e-s);
+}
+
+function draw(ctx,W,H,img,prog){
+  ctx.imageSmoothingQuality='high';
+  const fit=$('fit').value;
+  let z=1;
+  if($('kb').checked){
+    const amt=parseFloat($('za').value)/100,mode=$('zm').value;
+    const e=prog*0.6+(0.5-0.5*Math.cos(Math.PI*prog))*0.4;
+    const out=mode==='out'||(mode==='alt'&&images.findIndex(o=>o.img===img)%2===1);
+    z=1+amt*(out?1-e:e);
+  }
+  const iw=img.naturalWidth,ih=img.naturalHeight;
+  const sc=(fit==='cover'?Math.max(W/iw,H/ih):Math.min(W/iw,H/ih))*z;
+  const w=iw*sc,h=ih*sc;
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  ctx.drawImage(img,(W-w)/2,(H-h)/2,w,h);
+}
+
+async function realtime(){
+  const [W,H]=$('fmt').value.split('x').map(Number);
+  const cv=$('cv');cv.width=W;cv.height=H;cv.style.display='block';
+  const ctx=cv.getContext('2d');
+  $('go').disabled=true;$('out').innerHTML='';$('pb').style.width='0';
+  const ac=new (window.AudioContext||window.webkitAudioContext)();
+  await ac.resume();
+  const dest=ac.createMediaStreamDestination();
+  const src=ac.createBufferSource();src.buffer=bufferA;src.connect(dest);
+  const stream=new MediaStream([...cv.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+  const types=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  const mime=types.find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+  if(!mime){$('rMsg').textContent='Tu navegador no puede grabar video. Abre esta página en Chrome en una computadora.';$('go').disabled=false;return}
+  const ext=mime.startsWith('video/mp4')?'mp4':'webm';
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:W>1300?10e6:6e6,audioBitsPerSecond:192e3});
+  const chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  const done=new Promise(r=>rec.onstop=r);
+  draw(ctx,W,H,images[0].img,0);
+  rec.start(1000);
+  const t0=ac.currentTime+0.15;src.start(t0);
+  let finished=false;
+  src.onended=()=>{finished=true;setTimeout(()=>rec.stop(),400)};
+  (function loop(){
+    if(finished)return;
+    const t=Math.max(0,ac.currentTime-t0);
+    let i=ends.findIndex(e=>t<e);if(i<0)i=ends.length-1;
+    const s=i?ends[i-1]:0;
+    draw(ctx,W,H,images[i].img,Math.min(1,(t-s)/(ends[i]-s)));
+    $('pb').style.width=(100*t/dur)+'%';
+    $('rMsg').textContent='Generando… '+fmtT(t)+' / '+fmtT(dur);
+    requestAnimationFrame(loop);
+  })();
+  await done;ac.close();
+  $('pb').style.width='100%';
+  const blob=new Blob(chunks,{type:mime.split(';')[0]});
+  const url=URL.createObjectURL(blob);
+  $('rMsg').innerHTML='<span class="ok">Listo.</span> Revisa el video y descárgalo.';
+  cv.style.display='none';
+  const v=document.createElement('video');v.src=url;v.controls=true;v.playsInline=true;
+  const b=document.createElement('button');b.textContent='Descargar video (.'+ext+')';b.style.marginTop='10px';
+  const m=document.createElement('div');m.className='msg';
+  b.onclick=async()=>{
+    try{
+      const d=(typeof claude!=='undefined')?await claude.use('downloads'):{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();a.remove()}};
+      if(!d){m.textContent='La descarga directa no está disponible aquí. Mantén presionado el video para guardarlo.';return}
+      await d.save({filename:'video-faceless.'+ext,data:blob});
+    }catch(err){m.textContent='No se guardó: '+(err&&err.message||'cancelado')}
+  };
+  $('out').append(v,b,m);
+  $('go').disabled=false;
+}
+
+function showResult(blob,ext){
+  const url=URL.createObjectURL(blob);
+  const v=document.createElement('video');v.src=url;v.controls=true;v.playsInline=true;
+  const b=document.createElement('button');b.textContent='Descargar video (.'+ext+', '+(blob.size/1048576).toFixed(0)+' MB)';b.style.marginTop='10px';
+  const m=document.createElement('div');m.className='msg';
+  b.onclick=async()=>{
+    try{
+      const d=(typeof claude!=='undefined')?await claude.use('downloads'):{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();a.remove()}};
+      if(!d){m.textContent='La descarga directa no está disponible aquí. Abre la página en un navegador de computadora.';return}
+      await d.save({filename:'video-faceless.'+ext,data:blob});
+    }catch(err){m.textContent='No se guardó: '+(err&&err.message||'cancelado')}
+  };
+  $('out').append(v,b,m);
+}
+
+$('go').onclick=async()=>{
+  if(dur>1805){$('rMsg').textContent='El audio dura más de 30 minutos. Divídelo en partes.';return}
+  $('go').disabled=true;
+  let ok=false;
+  try{ok=await tryFast()}catch(e){console.error(e);ok=false}
+  if(!ok){$('rMsg').textContent='Modo rápido no disponible, usando grabación en tiempo real…';await realtime()}
+  $('go').disabled=false;
+};
+
+async function tryFast(){
+  if(!(window.VideoEncoder&&window.AudioEncoder&&window.VideoFrame&&window.AudioData&&window.Mp4Muxer))return false;
+  const [W,H]=$('fmt').value.split('x').map(Number);
+  const kb=$('kb').checked,fps=kb?(dur<=600?30:24):15,sr=bufferA.sampleRate;
+  const vcfg={codec:'avc1.640033',width:W,height:H,bitrate:W>1300||H>1300?4e6:2.5e6,framerate:fps};
+  const acfg={codec:'mp4a.40.2',sampleRate:sr,numberOfChannels:2,bitrate:128000};
+  try{
+    const a=await VideoEncoder.isConfigSupported(vcfg),b=await AudioEncoder.isConfigSupported(acfg);
+    if(!a.supported||!b.supported)return false;
+  }catch(_){return false}
+  const cv=$('cv');cv.width=W;cv.height=H;cv.style.display='none';
+  const ctx=cv.getContext('2d');
+  $('out').innerHTML='';$('pb').style.width='0';
+  let err=null,ve=null,ae=null;
+  try{
+    const target=new Mp4Muxer.ArrayBufferTarget();
+    const muxer=new Mp4Muxer.Muxer({target,video:{codec:'avc',width:W,height:H},audio:{codec:'aac',numberOfChannels:2,sampleRate:sr},fastStart:'in-memory'});
+    ve=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{err=e}});
+    ae=new AudioEncoder({output:(c,m)=>muxer.addAudioChunk(c,m),error:e=>{err=e}});
+    ve.configure(vcfg);ae.configure(acfg);
+    const total=Math.round(dur*fps),ch0=bufferA.getChannelData(0),ch1=bufferA.numberOfChannels>1?bufferA.getChannelData(1):ch0;
+    let aPos=0;
+    const feedAudio=upTo=>{
+      while(aPos<upTo&&aPos<ch0.length){
+        const n=Math.min(sr,ch0.length-aPos),d=new Float32Array(n*2);
+        d.set(ch0.subarray(aPos,aPos+n),0);d.set(ch1.subarray(aPos,aPos+n),n);
+        ae.encode(new AudioData({format:'f32-planar',sampleRate:sr,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(aPos/sr*1e6),data:d}));
+        aPos+=n;
+      }
+    };
+    let seg=0;
+    for(let f=0;f<total;f++){
+      if(err)throw err;
+      const t=f/fps;
+      while(seg<ends.length-1&&t>=ends[seg])seg++;
+      const s=seg?ends[seg-1]:0;
+      draw(ctx,W,H,images[seg].img,Math.min(1,(t-s)/(ends[seg]-s)));
+      const vf=new VideoFrame(cv,{timestamp:Math.round(t*1e6),duration:Math.round(1e6/fps)});
+      ve.encode(vf,{keyFrame:f%(fps*2)===0});vf.close();
+      if(f%fps===0)feedAudio(Math.round((t+2)*sr));
+      while(ve.encodeQueueSize>30)await new Promise(r=>setTimeout(r,2));
+      if(f%12===0){
+        $('pb').style.width=(100*f/total)+'%';
+        $('rMsg').textContent='Generando… '+fmtT(t)+' / '+fmtT(dur);
+        await new Promise(r=>setTimeout(r));
+      }
+    }
+    feedAudio(ch0.length);
+    await ve.flush();await ae.flush();
+    if(err)throw err;
+    muxer.finalize();
+    const blob=new Blob([target.buffer],{type:'video/mp4'});
+    $('pb').style.width='100%';
+    $('rMsg').innerHTML='<span class="ok">Listo.</span> Revisa el video y descárgalo.';
+    showResult(blob,'mp4');
+    return true;
+  }catch(e){
+    console.error(e);
+    try{ve&&ve.state!=='closed'&&ve.close()}catch(_){}
+    try{ae&&ae.state!=='closed'&&ae.close()}catch(_){}
+    return false;
+  }
+}
+</script>
+</body>
+</html>
